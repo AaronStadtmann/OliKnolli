@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="description" content="Dein Dashboard für Bitcoin, Wetter, Katzenbilder, Ladestationen und Karten.">
+        <title>Dan the Man | Dashboard</title>
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+        <link rel="stylesheet" href="styles.css">
+    </head>
+    <body>
+        <header class="site-header">
+            <nav class="container d-flex align-items-center justify-content-between py-3" aria-label="Hauptnavigation">
+                <a class="brand d-flex align-items-center gap-3 text-decoration-none" href="#" aria-label="Dan the Man – Startseite">
+                    <span class="brand-mark" aria-hidden="true">D</span>
+                    <span class="brand-name">Dan the Man</span>
+                </a>
+                <span class="header-label d-none d-sm-inline">Dein persönliches Dashboard</span>
+            </nav>
+        </header>
+
+        <main class="container py-4 py-lg-5">
+            <section class="dashboard-intro mb-4 mb-lg-5" aria-labelledby="page-title">
+                <p class="eyebrow mb-2">Alles auf einen Blick</p>
+                <h1 id="page-title" class="h2 mb-2">Dashboard</h1>
+                <p class="intro-text mb-0">Aktuelle Informationen und praktische Dienste an einem Ort.</p>
+            </section>
+
+            <div class="row g-4">
+                <section class="col-12" aria-labelledby="bitcoin-title">
+                    <div class="dashboard-card h-100">
+                        <div class="card-heading d-flex flex-wrap justify-content-between align-items-start gap-3">
+                            <div>
+                                <p class="card-kicker mb-1">Finanzen</p>
+                                <h2 id="bitcoin-title" class="h4 mb-0">Bitcoin</h2>
+                            </div>
+                            <button class="btn btn-primary" type="button" disabled aria-describedby="bitcoin-status">Kurs aktualisieren</button>
+                        </div>
+                        <div class="row g-3 mt-1">
+                            <div class="col-12 col-lg-7">
+                                <div class="placeholder-panel chart-placeholder h-100" aria-label="Platzhalter für den Bitcoin-Kursverlauf">
+                                    <div class="placeholder-content">
+                                        <span class="placeholder-icon" aria-hidden="true">↗</span>
+                                        <p class="mb-1 fw-semibold">Bitcoin-Kursverlauf</p>
+                                        <p class="placeholder-caption mb-0">Hier wird später das Kursdiagramm angezeigt.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-lg-5">
+                                <div class="row g-3 h-100">
+                                    <div class="col-12 col-sm-6 col-lg-12">
+                                        <div class="price-placeholder h-100">
+                                            <span class="price-label">BTC / USD</span>
+                                            <span class="price-value">--.-- USD</span>
+                                            <span class="placeholder-caption">Noch kein Kurs geladen</span>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-sm-6 col-lg-12">
+                                        <div class="price-placeholder h-100">
+                                            <span class="price-label">BTC / CHF</span>
+                                            <span class="price-value">--.-- CHF</span>
+                                            <span class="placeholder-caption">Noch kein Kurs geladen</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <p id="bitcoin-status" class="feature-status mb-0 mt-3">Kursdaten und Diagramm werden später eingebunden.</p>
+                    </div>
+                </section>
+
+                <section class="col-12 col-lg-6" aria-labelledby="cat-title">
+                    <div class="dashboard-card h-100">
+                        <div class="card-heading d-flex flex-wrap justify-content-between align-items-start gap-3">
+                            <div>
+                                <p class="card-kicker mb-1">Kleine Aufmunterung</p>
+                                <h2 id="cat-title" class="h4 mb-0">Katzenbild</h2>
+                            </div>
+                            <button class="btn btn-primary" type="button" disabled aria-describedby="cat-status">Bild laden</button>
+                        </div>
+                        <div class="placeholder-panel cat-placeholder mt-3" role="img" aria-label="Platzhalter für ein zufälliges Katzenbild">
+                            <div class="placeholder-content">
+                                <span class="placeholder-icon" aria-hidden="true">♡</span>
+                                <p class="mb-1 fw-semibold">Hier erscheint dein Katzenbild</p>
+                                <p class="placeholder-caption mb-0">Mit jedem Klick wird später ein neues Bild geladen.</p>
+                            </div>
+                        </div>
+                        <p id="cat-status" class="feature-status mb-0 mt-3">Die Bildfunktion wird später ergänzt.</p>
+                    </div>
+                </section>
+
+                <section class="col-12 col-lg-6" aria-label="Wetter und Ladestationen">
+                    <div class="dashboard-card h-100">
+                        <section aria-labelledby="weather-title">
+                            <div class="card-heading d-flex flex-wrap justify-content-between align-items-start gap-3">
+                                <div>
+                                    <p class="card-kicker mb-1">Fixer Standort</p>
+                                    <h2 id="weather-title" class="h5 mb-0">Aktuelles Wetter</h2>
+                                </div>
+                                <button class="btn btn-outline-primary btn-sm" type="button" disabled aria-describedby="weather-status">Wetter laden</button>
+                            </div>
+                            <div class="info-placeholder mt-3">
+                                <span class="placeholder-icon" aria-hidden="true">☼</span>
+                                <div>
+                                    <p class="mb-1 fw-semibold">Wetterdaten folgen</p>
+                                    <p class="placeholder-caption mb-0">Für die später festgelegten Koordinaten.</p>
+                                </div>
+                            </div>
+                            <p id="weather-status" class="feature-status mb-0 mt-2">Wetterfunktion noch nicht verfügbar.</p>
+                        </section>
+
+                        <hr class="section-divider">
+
+                        <section aria-labelledby="charging-title">
+                            <div class="card-heading d-flex flex-wrap justify-content-between align-items-start gap-3">
+                                <div>
+                                    <p class="card-kicker mb-1">In deiner Nähe</p>
+                                    <h2 id="charging-title" class="h5 mb-0">Strom-Tankstellen</h2>
+                                </div>
+                                <button class="btn btn-outline-primary btn-sm" type="button" disabled aria-describedby="charging-status">Stationen suchen</button>
+                            </div>
+                            <div class="station-placeholder mt-3" aria-label="Platzhalter für die fünf nächstgelegenen Strom-Tankstellen">
+                                <p class="placeholder-caption mb-2">Die 5 nächstgelegenen Stationen für den fixen Ort:</p>
+                                <ol class="station-list mb-0">
+                                    <li><span>Station 1</span><span class="skeleton-line"></span></li>
+                                    <li><span>Station 2</span><span class="skeleton-line"></span></li>
+                                    <li><span>Station 3</span><span class="skeleton-line"></span></li>
+                                    <li><span>Station 4</span><span class="skeleton-line"></span></li>
+                                    <li><span>Station 5</span><span class="skeleton-line"></span></li>
+                                </ol>
+                            </div>
+                            <p id="charging-status" class="feature-status mb-0 mt-2">Suche und Stationsdaten werden später eingebunden.</p>
+                        </section>
+                    </div>
+                </section>
+
+                <section class="col-12" aria-labelledby="map-title">
+                    <div class="dashboard-card">
+                        <div class="card-heading d-flex flex-wrap justify-content-between align-items-start gap-3">
+                            <div>
+                                <p class="card-kicker mb-1">Standort entdecken</p>
+                                <h2 id="map-title" class="h4 mb-0">Google Maps</h2>
+                            </div>
+                            <button class="btn btn-primary" type="button" disabled aria-describedby="map-status">Karte anzeigen</button>
+                        </div>
+                        <div class="map-placeholder mt-3" role="img" aria-label="Platzhalter für eine Karte mit festgelegtem Standort">
+                            <div class="map-grid" aria-hidden="true"></div>
+                            <div class="map-pin" aria-hidden="true">●</div>
+                            <div class="map-caption">
+                                <span class="fw-semibold">Dein Kartenbereich</span>
+                                <span class="placeholder-caption">Die Karte wird später auf den festgelegten Ort zentriert.</span>
+                            </div>
+                        </div>
+                        <p id="map-status" class="feature-status mb-0 mt-3">Die Kartenintegration wird später ergänzt.</p>
+                    </div>
+                </section>
+            </div>
+            <footer class="page-footer text-center mt-4 mt-lg-5">
+                <small>Dan the Man <span aria-hidden="true">·</span> Dein Dashboard</small>
+            </footer>
+        </main>
+
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js" integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+    </body>
+</html>
