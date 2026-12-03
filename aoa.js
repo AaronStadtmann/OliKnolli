@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     if (!hasGsap) {
-        console.error('GSAP konnte nicht geladen werden. Die AoA-Seite bleibt ohne Animationen bedienbar.');
+        console.error('GSAP konnte nicht geladen werden. Die OliKnolli-Seite bleibt ohne Animationen bedienbar.');
     } else if (hasScrollTrigger) {
         gsap.registerPlugin(ScrollTrigger);
     } else {
@@ -161,6 +161,127 @@ document.addEventListener('DOMContentLoaded', function () {
 
     document.querySelectorAll('.aoa-button, .aoa-menu-toggle').forEach(addReverseInteraction);
 
+    const productSlider = document.querySelector('[data-product-slider]');
+    if (productSlider) {
+        const productSlides = Array.from(productSlider.querySelectorAll('.aoa-product-slide'));
+        const paginationButtons = Array.from(productSlider.querySelectorAll('[data-product-index]'));
+        const previousButton = productSlider.querySelector('[data-product-previous]');
+        const nextButton = productSlider.querySelector('[data-product-next]');
+        const slideStatus = productSlider.querySelector('[data-product-status]');
+        let activeProductIndex = Math.max(0, productSlides.findIndex(slide => slide.classList.contains('is-active')));
+        let slideTimeline = null;
+
+        function updateProductControls() {
+            paginationButtons.forEach(function (button, index) {
+                button.setAttribute('aria-current', String(index === activeProductIndex));
+            });
+            slideStatus.textContent = `${String(activeProductIndex + 1).padStart(2, '0')} / ${String(productSlides.length).padStart(2, '0')}`;
+        }
+
+        function normalizeProductSlides() {
+            productSlides.forEach(function (slide, index) {
+                const isActive = index === activeProductIndex;
+                slide.classList.toggle('is-active', isActive);
+                slide.setAttribute('aria-hidden', String(!isActive));
+                slide.inert = !isActive;
+                if (hasGsap) {
+                    gsap.set(slide, { clearProps: 'all' });
+                }
+            });
+        }
+
+        function showProduct(index, direction) {
+            const nextIndex = (index + productSlides.length) % productSlides.length;
+            if (nextIndex === activeProductIndex) {
+                return;
+            }
+
+            if (slideTimeline) {
+                slideTimeline.kill();
+                slideTimeline = null;
+            }
+
+            normalizeProductSlides();
+            const previousIndex = activeProductIndex;
+            const previousSlide = productSlides[previousIndex];
+            const nextSlide = productSlides[nextIndex];
+            activeProductIndex = nextIndex;
+            nextSlide.classList.add('is-active');
+            nextSlide.setAttribute('aria-hidden', 'false');
+            nextSlide.inert = false;
+            updateProductControls();
+
+            if (!hasGsap || reduceMotion || document.hidden) {
+                normalizeProductSlides();
+                return;
+            }
+
+            previousSlide.setAttribute('aria-hidden', 'true');
+            previousSlide.inert = true;
+            slideTimeline = gsap.timeline({
+                onComplete: function () {
+                    previousSlide.classList.remove('is-active');
+                    previousSlide.setAttribute('aria-hidden', 'true');
+                    previousSlide.inert = true;
+                    gsap.set([previousSlide, nextSlide], { clearProps: 'all' });
+                    slideTimeline = null;
+                }
+            });
+            slideTimeline.to(previousSlide, {
+                xPercent: direction * -36,
+                autoAlpha: 0,
+                duration: 0.42,
+                ease: 'power3.inOut'
+            }, 0);
+            slideTimeline.fromTo(nextSlide, {
+                xPercent: direction * 36,
+                autoAlpha: 0
+            }, {
+                xPercent: 0,
+                autoAlpha: 1,
+                duration: 0.55,
+                ease: 'power3.out'
+            }, 0.04);
+        }
+
+        productSlides.forEach(function (slide, index) {
+            const isActive = index === activeProductIndex;
+            slide.setAttribute('aria-hidden', String(!isActive));
+            slide.inert = !isActive;
+        });
+        updateProductControls();
+
+        previousButton.addEventListener('click', function () {
+            showProduct(activeProductIndex - 1, -1);
+        });
+        nextButton.addEventListener('click', function () {
+            showProduct(activeProductIndex + 1, 1);
+        });
+        paginationButtons.forEach(function (button, index) {
+            button.addEventListener('click', function () {
+                showProduct(index, index > activeProductIndex ? 1 : -1);
+            });
+        });
+        productSlider.addEventListener('keydown', function (event) {
+            if (event.target.closest('button')) {
+                return;
+            }
+            if (event.key === 'ArrowRight') {
+                event.preventDefault();
+                showProduct(activeProductIndex + 1, 1);
+            } else if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                showProduct(activeProductIndex - 1, -1);
+            } else if (event.key === 'Home') {
+                event.preventDefault();
+                showProduct(0, -1);
+            } else if (event.key === 'End') {
+                event.preventDefault();
+                showProduct(productSlides.length - 1, 1);
+            }
+        });
+    }
+
     const tiltLogo = document.querySelector('[data-tilt]');
     if (tiltLogo && hasGsap && !reduceMotion && window.matchMedia('(pointer: fine)').matches) {
         const rotateX = gsap.quickTo(tiltLogo, 'rotationX', { duration: 0.35, ease: 'power2.out' });
@@ -204,6 +325,63 @@ document.addEventListener('DOMContentLoaded', function () {
                 start: 'top 95%',
                 once: true
             }
+        });
+    }
+
+    const applicationShell = document.querySelector('#application-form-shell');
+    const applicationToggle = document.querySelector('#toggle-application-form');
+    if (applicationShell && applicationToggle) {
+        applicationShell.querySelectorAll('input, select, textarea, button').forEach(function (input) {
+            input.disabled = true;
+        });
+
+        applicationToggle.addEventListener('click', function () {
+            const isOpen = applicationToggle.getAttribute('aria-expanded') === 'true';
+            applicationToggle.setAttribute('aria-expanded', String(!isOpen));
+            applicationShell.setAttribute('aria-hidden', String(isOpen));
+            applicationShell.classList.toggle('is-open', !isOpen);
+            applicationShell.parentElement.classList.toggle('is-open', !isOpen);
+            applicationShell.querySelectorAll('input, select, textarea, button').forEach(function (input) {
+                input.disabled = isOpen;
+            });
+
+            if (!isOpen) {
+                window.setTimeout(function () {
+                    document.querySelector('#application-last-name').focus();
+                }, 700);
+            }
+        });
+
+        const birthdate = document.querySelector('#application-birthdate');
+        if (birthdate) {
+            const now = new Date();
+            birthdate.max = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+        }
+
+        const contactMethod = document.querySelector('#application-contact-method');
+        const emailWrap = document.querySelector('#application-email-wrap');
+        const email = document.querySelector('#application-email');
+        function updateEmailRequirement() {
+            const emailRequired = contactMethod.value === 'email';
+            email.required = emailRequired;
+            emailWrap.hidden = !emailRequired;
+        }
+        contactMethod.addEventListener('change', updateEmailRequirement);
+        updateEmailRequirement();
+
+        document.querySelector('#application-form').addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (!this.checkValidity()) {
+                this.reportValidity();
+                return;
+            }
+
+            const photo = document.querySelector('#application-photo').files[0];
+            if (photo && !['image/jpeg', 'image/png'].includes(photo.type)) {
+                document.querySelector('#application-status').textContent = 'Bitte lade ein JPEG- oder PNG-Bild hoch.';
+                return;
+            }
+            document.querySelector('#application-status').textContent = 'Bewerbung ist vollständig und gültig ausgefüllt.';
         });
     }
 });

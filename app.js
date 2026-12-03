@@ -65,6 +65,7 @@ $(function () {
             const $image = $('#cat-image');
             $image
                 .off('load.cat error.cat')
+                .attr('alt', 'Zufällig geladenes Katzenbild')
                 .one('load.cat', function () {
                     $image.removeClass('d-none');
                     $('.cat-placeholder').addClass('has-image');
@@ -583,4 +584,117 @@ $(function () {
             restoreButton();
         }
     });
+
+    $('#application-form-shell :input').prop('disabled', true);
+
+    const today = new Date();
+    const birthdateLimit = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
+        .toISOString()
+        .split('T')[0];
+    $('#application-birthdate').attr('max', birthdateLimit);
+
+    function updateApplicationEmailRequirement() {
+        const contactMethod = $('#application-contact-method').val();
+        const $emailWrap = $('#application-email-wrap');
+        const $email = $('#application-email');
+        const emailRequired = contactMethod === 'email';
+        $email.prop('required', emailRequired);
+        $emailWrap.toggle(emailRequired);
+    }
+
+    $('#application-contact-method').on('change', updateApplicationEmailRequirement);
+    updateApplicationEmailRequirement();
+
+    $('#toggle-application-form').on('click', function () {
+        const $button = $(this);
+        const $shell = $('#application-form-shell');
+        const isOpen = $button.attr('aria-expanded') === 'true';
+
+        $button.attr('aria-expanded', String(!isOpen));
+        $shell.attr('aria-hidden', String(isOpen));
+        $shell.toggleClass('is-open', !isOpen);
+        $shell.find(':input').prop('disabled', isOpen);
+        $button.find('.application-apply-button-label').text(isOpen ? 'Bewerben' : 'Schliessen');
+
+        if (!isOpen) {
+            window.setTimeout(function () {
+                $('#application-last-name').trigger('focus');
+            }, 700);
+        }
+    });
+
+    if (window.location.hash === '#partner-form') {
+        window.setTimeout(function () {
+            $('#toggle-application-form').trigger('click');
+        }, 250);
+    }
+
+    $('#application-form').on('submit', function (event) {
+        event.preventDefault();
+        if (this.checkValidity()) {
+            const photo = document.querySelector('#application-photo').files[0];
+            if (photo && !['image/jpeg', 'image/png'].includes(photo.type)) {
+                setStatus('#application-status', 'Bitte lade ein JPEG- oder PNG-Bild hoch.', true);
+                return;
+            }
+            setStatus('#application-status', 'Bewerbung ist vollständig und gültig ausgefüllt.');
+        } else {
+            this.reportValidity();
+        }
+    });
+
+    const internshipForm = document.querySelector('#internship-application-form');
+    const internshipBirthdate = document.querySelector('#internship-birthdate');
+    const internshipResume = document.querySelector('#internship-resume');
+    const internshipCheckButton = document.querySelector('#internship-application-check');
+
+    if (internshipBirthdate) {
+        const localToday = new Date();
+        const year = localToday.getFullYear();
+        const month = String(localToday.getMonth() + 1).padStart(2, '0');
+        const day = String(localToday.getDate()).padStart(2, '0');
+        internshipBirthdate.max = `${year}-${month}-${day}`;
+    }
+
+    if (internshipResume) {
+        internshipResume.addEventListener('change', function () {
+            internshipResume.setCustomValidity('');
+        });
+    }
+
+    if (internshipForm && internshipResume && internshipCheckButton) {
+        function validateInternshipApplication() {
+            internshipForm.classList.add('was-validated');
+
+            if (!internshipForm.reportValidity()) {
+                $('#internship-application-status')
+                    .text('Bitte prüfe die markierten Felder.')
+                    .addClass('is-error');
+                return;
+            }
+
+            const resume = internshipResume.files[0];
+            const hasPdfExtension = resume && /\.pdf$/i.test(resume.name);
+            const hasPdfMimeType = resume && (!resume.type || resume.type === 'application/pdf');
+
+            if (!hasPdfExtension || !hasPdfMimeType) {
+                internshipResume.setCustomValidity('Bitte wähle eine PDF-Datei aus.');
+                internshipResume.reportValidity();
+                $('#internship-application-status')
+                    .text('Der Lebenslauf muss eine PDF-Datei sein.')
+                    .addClass('is-error');
+                return;
+            }
+
+            $('#internship-application-status')
+                .text('Die Angaben sind gültig. Es wurden keine Daten übertragen, da der Speicher-Endpoint noch fehlt.')
+                .removeClass('is-error');
+        }
+
+        internshipCheckButton.addEventListener('click', validateInternshipApplication);
+        internshipForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            validateInternshipApplication();
+        });
+    }
 });

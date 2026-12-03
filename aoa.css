@@ -195,14 +195,24 @@
 .aoa-menu {
     position: fixed;
     z-index: 21;
-    inset: 0;
+    top: 5.5rem;
+    right: 1rem;
+    bottom: 1rem;
     display: grid;
-    grid-template-rows: minmax(22rem, 1fr) minmax(10rem, 0.48fr) auto;
-    gap: 0.7rem;
+    width: min(50vw, 44rem);
+    min-width: min(24rem, calc(100vw - 2rem));
+    max-width: calc(100vw - 2rem);
+    height: min(78dvh, 44rem);
+    max-height: calc(100dvh - 6.5rem);
+    grid-template-rows: minmax(0, 1fr) minmax(6.5rem, 0.34fr) auto;
+    gap: 0.55rem;
     overflow: auto;
-    padding: 6rem clamp(1rem, 3vw, 2.5rem) 1rem;
+    padding: 0.85rem;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 1.5rem;
     background: #171719;
     color: var(--aoa-ink);
+    box-shadow: 0 1.5rem 5rem rgba(0, 0, 0, 0.5);
 }
 
 .aoa-menu[hidden] {
@@ -222,9 +232,9 @@
 
 .aoa-menu-panel-main {
     display: flex;
-    min-height: 22rem;
+    min-height: 0;
     flex-direction: column;
-    padding: clamp(1.25rem, 4vw, 3rem);
+    padding: clamp(1rem, 2vw, 1.8rem);
     background: #28282d;
 }
 
@@ -233,7 +243,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    margin-bottom: clamp(1.5rem, 4vh, 3rem);
+    margin-bottom: clamp(0.75rem, 2vh, 1.5rem);
 }
 
 .aoa-menu-panel-heading .aoa-eyebrow {
@@ -261,7 +271,7 @@
     grid-template-columns: 2.5rem 1fr 2rem;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.45rem 0;
+    padding: 0.35rem 0;
     border-bottom: 1px solid var(--aoa-line);
     color: var(--aoa-ink);
     font-size: clamp(1.35rem, 3.2vw, 2.5rem);
@@ -306,10 +316,10 @@
 
 .aoa-menu-panel-feature {
     display: flex;
-    min-height: 10rem;
+    min-height: 0;
     flex-direction: column;
     justify-content: space-between;
-    padding: clamp(1.25rem, 3vw, 2rem);
+    padding: clamp(0.85rem, 1.7vw, 1.4rem);
     border-color: rgba(255, 77, 0, 0.35);
     background: linear-gradient(125deg, #ff4d00, #b93408 62%, #76250f);
     color: #171717;
@@ -330,8 +340,8 @@
 .aoa-menu-feature-mark {
     position: relative;
     display: block;
-    width: 2.8rem;
-    height: 2.8rem;
+    width: 2.2rem;
+    height: 2.2rem;
     border: 1px solid rgba(23, 23, 23, 0.42);
     border-radius: 50%;
 }
@@ -367,11 +377,11 @@
 
 .aoa-menu-panel-footer {
     display: flex;
-    min-height: 4.5rem;
+    min-height: 3.5rem;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: 0.75rem clamp(1.25rem, 3vw, 2rem);
+    padding: 0.5rem clamp(0.85rem, 1.7vw, 1.4rem);
     background: #111112;
 }
 
@@ -397,10 +407,16 @@
 
 .aoa-hero {
     display: grid;
+    width: 100vw;
+    max-width: none;
     min-height: min(42rem, 78vh);
     align-content: center;
     justify-items: start;
-    padding-block: 5rem;
+    margin-inline: calc(50% - 50vw);
+    padding: 5rem max(2rem, calc((100vw - 1320px) / 2));
+    background:
+        linear-gradient(rgba(11, 15, 20, 0.42), rgba(11, 15, 20, 0.68)),
+        url("assets/oliknolli-titel-hintergrund.png") center 42% / cover no-repeat;
 }
 
 .aoa-hero h1 {
@@ -441,6 +457,150 @@
     margin-bottom: 2rem;
 }
 
+.oli-partner-callout {
+    position: relative;
+    display: grid;
+    min-height: 16rem;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 2rem;
+    overflow: hidden;
+    padding: clamp(2rem, 6vw, 4.5rem);
+    border: 1px solid rgba(255, 77, 0, 0.38);
+    border-radius: 2rem;
+    background:
+        radial-gradient(circle at 85% 50%, rgba(255, 77, 0, 0.22), transparent 24rem),
+        linear-gradient(135deg, #17151d, #25202d);
+    color: var(--aoa-ink);
+    text-decoration: none;
+    box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.22);
+    transition: transform 260ms ease, border-color 260ms ease, box-shadow 260ms ease;
+    width: 100%;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.oli-partner-callout[aria-expanded="true"] .oli-partner-callout-arrow {
+    transform: rotate(90deg);
+}
+
+.oli-partner-callout::before {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.1) 50%, transparent 65%);
+    content: "";
+    transform: translateX(-100%);
+    transition: transform 700ms ease;
+}
+
+.oli-partner-callout:hover,
+.oli-partner-callout:focus-visible {
+    border-color: rgba(255, 77, 0, 0.75);
+    box-shadow: 0 2rem 5rem rgba(255, 77, 0, 0.16);
+    transform: translateY(-6px);
+}
+
+.oli-partner-callout:hover::before,
+.oli-partner-callout:focus-visible::before {
+    transform: translateX(100%);
+}
+
+.oli-partner-callout-content {
+    position: relative;
+    display: grid;
+    gap: 0.7rem;
+    max-width: 48rem;
+}
+
+.oli-partner-callout-content strong {
+    font-size: clamp(2.5rem, 7vw, 5.5rem);
+    letter-spacing: -0.075em;
+    line-height: 0.95;
+}
+
+.oli-partner-callout-content > span:last-child {
+    max-width: 38rem;
+    color: var(--aoa-muted);
+    font-size: clamp(1rem, 2vw, 1.25rem);
+}
+
+.oli-partner-callout-kicker {
+    color: var(--aoa-accent);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+.oli-partner-callout-arrow {
+    position: relative;
+    display: grid;
+    width: clamp(4rem, 8vw, 6rem);
+    height: clamp(4rem, 8vw, 6rem);
+    place-items: center;
+    border-radius: 50%;
+    background: var(--aoa-accent);
+    color: #fff;
+    font-size: clamp(2rem, 4vw, 3rem);
+    transition: transform 260ms ease;
+}
+
+.oli-partner-callout:hover .oli-partner-callout-arrow,
+.oli-partner-callout:focus-visible .oli-partner-callout-arrow {
+    transform: translateX(0.5rem) rotate(-12deg);
+}
+
+.oli-partner-card {
+    border: 0;
+    border-radius: 1.5rem;
+}
+
+.oli-partner-card.is-open {
+    margin-top: 1.25rem;
+    padding: clamp(1.25rem, 3vw, 2.25rem);
+    border: 1px solid rgba(255, 77, 0, 0.22);
+    background: rgba(28, 25, 35, 0.96);
+    box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.24);
+}
+
+.oli-partner-card .card-heading h2,
+.oli-partner-card .application-fieldset legend,
+.oli-partner-card .form-label,
+.oli-partner-card .form-check-label {
+    color: var(--aoa-ink);
+}
+
+.oli-partner-card .application-fieldset {
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.oli-partner-card .application-fieldset .form-control,
+.oli-partner-card .application-fieldset .form-select {
+    border-color: rgba(255, 255, 255, 0.16);
+    background: #24212b;
+    color: var(--aoa-ink);
+}
+
+.oli-partner-card .application-consent,
+.oli-partner-card .feature-status {
+    color: var(--aoa-muted);
+}
+
+@media (max-width: 575.98px) {
+    .oli-partner-callout {
+        min-height: 0;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+        padding: 2rem 1.25rem;
+    }
+
+    .oli-partner-callout-arrow {
+        width: 3.5rem;
+        height: 3.5rem;
+    }
+}
+
 .aoa-section h2,
 .aoa-contact-card h2 {
     margin: 0;
@@ -450,40 +610,341 @@
     letter-spacing: -0.055em;
 }
 
-.aoa-placeholder-card {
-    display: grid;
-    min-height: 13rem;
-    place-items: center;
-    border: 1px solid var(--aoa-line);
-    border-radius: 1rem;
-    background:
-        radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--aoa-accent) 15%, transparent), transparent 65%),
-        var(--aoa-surface);
-    color: var(--aoa-muted);
-    font-size: 1.25rem;
+.aoa-product-slider {
+    --aoa-slider-border: rgba(255, 255, 255, 0.13);
+    overflow: hidden;
+    border: 1px solid var(--aoa-slider-border);
+    border-radius: 1.4rem;
+    background: var(--aoa-surface);
+    box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.2);
 }
 
-.aoa-founders-placeholder {
-    display: grid;
-    min-height: clamp(14rem, 38vw, 27rem);
-    place-items: center;
-    margin-bottom: 1.5rem;
-    border: 1px solid var(--aoa-line);
-    border-radius: 1rem;
+.aoa-product-viewport {
+    position: relative;
+    min-height: clamp(24rem, 42vw, 33rem);
+    overflow: hidden;
     background:
-        radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--aoa-accent) 20%, transparent), transparent 55%),
-        repeating-linear-gradient(90deg, transparent 0 32%, color-mix(in srgb, var(--aoa-ink) 4%, transparent) 32% 33%, transparent 33% 34%),
-        var(--aoa-surface);
+        radial-gradient(ellipse at 16% 50%, rgba(255, 77, 0, 0.1), transparent 50%),
+        #202023;
 }
 
-.aoa-founders-placeholder::before {
+.aoa-product-slide {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(14rem, 0.9fr);
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.aoa-product-slide.is-active {
+    z-index: 1;
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.aoa-product-image-panel {
+    position: relative;
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+    place-items: center;
+    overflow: hidden;
+    padding: clamp(1.25rem, 4vw, 3rem);
+}
+
+.aoa-product-image-panel::before {
+    position: absolute;
+    width: min(74%, 25rem);
+    aspect-ratio: 1;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 50%;
+    content: "";
+}
+
+.aoa-product-image-panel img {
+    position: relative;
+    display: block;
+    width: min(100%, 24rem);
+    height: min(100%, 24rem);
+    max-height: 27rem;
+    object-fit: contain;
+    border-radius: 0.75rem;
+}
+
+.aoa-product-image-index {
+    position: absolute;
+    z-index: 1;
+    top: 1.25rem;
+    left: 1.5rem;
     color: var(--aoa-muted);
-    content: "AoA";
-    font-size: 1.25rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+}
+
+.aoa-product-description {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: clamp(1.5rem, 5vw, 4rem);
+    border-left: 1px solid var(--aoa-slider-border);
+}
+
+.aoa-product-category {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--aoa-accent);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1.5;
+    text-transform: uppercase;
+}
+
+.aoa-product-category::before {
+    width: 0.4rem;
+    height: 0.4rem;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: currentColor;
+    content: "";
+}
+
+.aoa-product-description h3 {
+    margin: 1rem 0 0.65rem;
+    color: var(--aoa-ink);
+    font-size: clamp(2.2rem, 5vw, 4.5rem);
+    font-weight: 750;
+    letter-spacing: -0.07em;
+    line-height: 0.98;
+}
+
+.aoa-product-description p {
+    max-width: 22rem;
+    margin: 0;
+    color: var(--aoa-muted);
+    font-size: 0.98rem;
+    line-height: 1.7;
+}
+
+.aoa-product-slider-controls {
+    display: flex;
+    min-height: 5rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid var(--aoa-slider-border);
+}
+
+.aoa-product-arrow {
+    display: grid;
+    width: 2.8rem;
+    height: 2.8rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid var(--aoa-line);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--aoa-ink);
+    font-size: 1.2rem;
+    transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+
+.aoa-product-arrow:hover,
+.aoa-product-arrow:focus-visible {
+    border-color: var(--aoa-accent);
+    background: rgba(255, 77, 0, 0.1);
+    color: var(--aoa-accent);
+}
+
+.aoa-product-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+}
+
+.aoa-product-pagination button {
+    width: 0.55rem;
+    height: 0.55rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.3);
+    cursor: pointer;
+    transition: width 180ms ease, background-color 180ms ease;
+}
+
+.aoa-product-pagination button[aria-current="true"] {
+    width: 1.7rem;
+    background: var(--aoa-accent);
+}
+
+.aoa-product-slide-status {
+    min-width: 3.5rem;
+    color: var(--aoa-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.08em;
+    text-align: center;
+}
+
+.aoa-product-health-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.85rem;
+    margin: 1rem 0 0;
+    padding: 1rem 1.15rem;
+    border: 1px solid rgba(255, 77, 0, 0.3);
+    border-radius: 0.85rem;
+    background: rgba(255, 77, 0, 0.07);
+    color: var(--aoa-muted);
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.aoa-product-health-notice > span {
+    display: grid;
+    width: 1.35rem;
+    height: 1.35rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid var(--aoa-accent);
+    border-radius: 50%;
+    color: var(--aoa-accent);
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.aoa-about-card {
+    display: grid;
+    min-height: 28rem;
+    grid-template-columns: minmax(0, 1.05fr) minmax(18rem, 0.95fr);
+    overflow: hidden;
+    border: 1px solid var(--aoa-line);
+    border-radius: 1.4rem;
+    background:
+        radial-gradient(ellipse at 90% 15%, rgba(255, 77, 0, 0.1), transparent 28rem),
+        var(--aoa-surface);
+    box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.2);
+}
+
+.aoa-about-image-wrap {
+    position: relative;
+    display: grid;
+    min-height: 28rem;
+    place-items: end center;
+    overflow: hidden;
+    padding: 2rem 1rem 0;
+    background:
+        radial-gradient(ellipse at 50% 72%, rgba(255, 77, 0, 0.24), transparent 58%),
+        linear-gradient(145deg, #343438, #202023);
+}
+
+.aoa-about-image-wrap::after {
+    position: absolute;
+    inset: 45% 0 0;
+    background: linear-gradient(transparent, rgba(20, 20, 22, 0.42));
+    content: "";
+    pointer-events: none;
+}
+
+.aoa-about-image {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: min(100%, 34rem);
+    max-height: 30rem;
+    object-fit: contain;
+    object-position: center bottom;
+    filter: drop-shadow(0 1.25rem 1.5rem rgba(0, 0, 0, 0.3));
+}
+
+.aoa-about-image-index,
+.aoa-about-image-caption {
+    position: absolute;
+    z-index: 2;
+    left: 1.5rem;
+    color: #f4f4f4;
+}
+
+.aoa-about-image-index {
+    top: 1.5rem;
+    color: #ff7140;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+}
+
+.aoa-about-image-caption {
+    bottom: 1.35rem;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+}
+
+.aoa-about-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: clamp(2rem, 5vw, 4.5rem);
+}
+
+.aoa-about-content h2 {
+    margin: 0;
+    color: var(--aoa-ink);
+    font-size: clamp(2.4rem, 5.5vw, 4.6rem);
+    font-weight: 750;
+    letter-spacing: -0.07em;
+    line-height: 0.98;
+}
+
+.aoa-about-role {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin: 1.15rem 0 1.75rem;
+    color: var(--aoa-muted);
+    font-size: 0.86rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.aoa-about-role span {
+    width: 0.35rem;
+    height: 0.35rem;
+    border-radius: 50%;
+    background: var(--aoa-accent);
 }
 
 .aoa-about-copy {
+    max-width: 34rem;
     margin: 0;
+    color: var(--aoa-muted);
+    font-size: 1rem;
+    line-height: 1.8;
+}
+
+.aoa-about-signature {
+    display: grid;
+    width: 2.8rem;
+    height: 2.8rem;
+    place-items: center;
+    margin-top: 2rem;
+    border: 1px solid rgba(255, 77, 0, 0.4);
+    border-radius: 0.85rem;
+    background: rgba(255, 77, 0, 0.1);
+    color: var(--aoa-accent);
+    font-size: 0.8rem;
+    font-weight: 750;
+    letter-spacing: -0.08em;
 }
 
 .aoa-before-after {
@@ -568,6 +1029,65 @@
         flex-direction: column;
     }
 
+    .aoa-product-viewport {
+        min-height: 34rem;
+    }
+
+    .aoa-product-slide {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(0, 1fr) auto;
+    }
+
+    .aoa-product-image-panel {
+        min-height: 0;
+        padding: 2rem 1rem 0.5rem;
+    }
+
+    .aoa-product-image-panel img {
+        width: min(100%, 20rem);
+        height: 100%;
+        max-height: 20rem;
+    }
+
+    .aoa-product-description {
+        padding: 1rem 1.4rem 1.5rem;
+        border-top: 1px solid var(--aoa-slider-border);
+        border-left: 0;
+    }
+
+    .aoa-product-description h3 {
+        margin: 0.55rem 0 0.35rem;
+        font-size: clamp(2rem, 10vw, 3rem);
+    }
+
+    .aoa-product-description p {
+        font-size: 0.9rem;
+    }
+
+    .aoa-product-slider-controls {
+        min-height: 4.25rem;
+        gap: 0.6rem;
+        padding: 0.6rem 0.75rem;
+    }
+
+    .aoa-product-arrow {
+        width: 2.5rem;
+        height: 2.5rem;
+    }
+
+    .aoa-product-pagination {
+        gap: 0.4rem;
+    }
+
+    .aoa-product-pagination button {
+        width: 0.45rem;
+        height: 0.45rem;
+    }
+
+    .aoa-product-pagination button[aria-current="true"] {
+        width: 1.25rem;
+    }
+
     .aoa-nav {
         flex-wrap: wrap;
         padding-block: 0.75rem;
@@ -578,19 +1098,30 @@
     }
 
     .aoa-menu {
-        grid-template-rows: minmax(21rem, 1fr) minmax(8rem, 0.38fr) auto;
-        gap: 0.5rem;
-        padding: 5.5rem 0.75rem 0.75rem;
+        top: 5rem;
+        right: 0.5rem;
+        bottom: 0.5rem;
+        left: 0.5rem;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        height: min(58dvh, 34rem);
+        max-height: calc(100dvh - 5.5rem);
+        grid-template-rows: minmax(0, 1fr) minmax(5.5rem, 0.3fr) auto;
+        gap: 0.45rem;
+        padding: 0.65rem;
+        border-radius: 1.2rem;
     }
 
     .aoa-menu-panel-main {
-        padding: 1.1rem;
+        padding: 0.9rem;
     }
 
     .aoa-menu-links a {
         grid-template-columns: 1.75rem 1fr 1.5rem;
         gap: 0.45rem;
-        font-size: clamp(1.15rem, 6vw, 1.8rem);
+        padding: 0.3rem 0;
+        font-size: clamp(1.05rem, 5vw, 1.45rem);
     }
 
     .aoa-menu-contact {
@@ -617,6 +1148,23 @@
     .aoa-contact-card {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .aoa-about-card {
+        grid-template-columns: 1fr;
+    }
+
+    .aoa-about-image-wrap {
+        min-height: 20rem;
+        max-height: 24rem;
+    }
+
+    .aoa-about-image {
+        max-height: 23rem;
+    }
+
+    .aoa-about-content {
+        padding: 2rem 1.4rem;
     }
 
     .aoa-footer-content {
