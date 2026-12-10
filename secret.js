@@ -282,27 +282,14 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    const tiltLogo = document.querySelector('[data-tilt]');
-    if (tiltLogo && hasGsap && !reduceMotion && window.matchMedia('(pointer: fine)').matches) {
-        const rotateX = gsap.quickTo(tiltLogo, 'rotationX', { duration: 0.35, ease: 'power2.out' });
-        const rotateY = gsap.quickTo(tiltLogo, 'rotationY', { duration: 0.35, ease: 'power2.out' });
+    // Der Logo-Tilt der Startseite liegt jetzt in site.js.
 
-        tiltLogo.addEventListener('pointermove', function (event) {
-            const bounds = tiltLogo.getBoundingClientRect();
-            const horizontal = (event.clientX - bounds.left) / bounds.width - 0.5;
-            const vertical = (event.clientY - bounds.top) / bounds.height - 0.5;
-            rotateX(vertical * -14);
-            rotateY(horizontal * 14);
-        });
-        tiltLogo.addEventListener('pointerleave', function () {
-            rotateX(0);
-            rotateY(0);
-        });
-    }
-
+    // Ohne GSAP bleibt der Bereich einfach sichtbar; nur mit GSAP wird er aufgeklappt.
     const beforeAfter = document.querySelector('[data-image-mask]');
     if (beforeAfter && hasGsap && hasScrollTrigger && !reduceMotion) {
-        gsap.to(beforeAfter, {
+        gsap.fromTo(beforeAfter, {
+            clipPath: 'inset(0 50% 0 50%)'
+        }, {
             clipPath: 'inset(0 0% 0 0%)',
             duration: 0.9,
             ease: 'power2.out',

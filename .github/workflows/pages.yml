@@ -1,0 +1,58 @@
+# Veröffentlicht die statische Website auf GitHub Pages.
+# Läuft automatisch bei jedem Push auf "main" und kann manuell im Actions-Tab gestartet werden.
+# Es werden nur die unten gelisteten Website-Dateien veröffentlicht (nicht Infos/, .github/ usw.).
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Nur Website-Dateien nach _site kopieren
+        run: |
+          set -euo pipefail
+          mkdir -p _site/assets
+          for file in index.html hauptseite.html secret.html styles.css secret.css app.js secret.js site.js background.js form-config.js; do
+            cp "$file" _site/
+          done
+          for file in affOlKnol.webp hintergrund-wald-hunde.jpg oliknolli-titel-hintergrund.png produkt-alkohol-01.png produkt-alkohol-02.png produkt-alkohol-03.png produkt-nikotin-01.png produkt-nikotin-02.png; do
+            cp "assets/$file" _site/assets/
+          done
+          touch _site/.nojekyll
+          echo "Veröffentlichte Dateien:"
+          find _site -type f | sort
+
+      - name: GitHub Pages konfigurieren
+        uses: actions/configure-pages@v5
+
+      - name: Website als Pages-Artefakt hochladen
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Auf GitHub Pages veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v4

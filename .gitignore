@@ -1,0 +1,11 @@
+# Lokale Werkzeuge und Testausgaben
+node_modules/
+.playwright-mcp/
+playwright-report/
+test-results/
+_site/
+*.log
+
+# Mögliche Zugangsdaten nie einchecken
+.env
+.env.*
