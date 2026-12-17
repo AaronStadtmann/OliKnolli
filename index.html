@@ -1,31 +1,71 @@
 <!doctype html>
-<html lang="de" data-bs-theme="dark">
+<html lang="de" class="no-js">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="description" content="OliKnolli - persönliches Dashboard mit Bitcoin-Kurs, Wetter, Ladestationen und Karte">
+        <meta name="description" content="OliKnolli – Einstieg: alten Fernseher einschalten und mit dem Flugzeug zum persönlichen Dashboard fliegen">
         <meta name="theme-color" content="#0c0b12">
+        <meta name="color-scheme" content="dark">
         <title>OliKnolli</title>
         <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23a78bfa'/%3E%3Ctext x='32' y='42' font-family='Arial' font-size='26' font-weight='700' text-anchor='middle' fill='%23171126'%3EOK%3C/text%3E%3C/svg%3E">
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-        <link rel="stylesheet" href="styles.css">
+        <script>
+            /* Markiert, dass JavaScript läuft. Ohne JS bleibt "no-js" und das Standbild mit Link ist sichtbar. */
+            document.documentElement.classList.replace('no-js', 'js');
+            /* Sicherheitsnetz: Ist die 3D-Szene nach 10 s nicht bereit (Ladefehler, sehr langsames Netz), Standbild zeigen. */
+            (function waitForScene(ms) {
+                window.setTimeout(function () {
+                    var c = document.documentElement.classList;
+                    if (c.contains('scene-ready')) {
+                        return;
+                    }
+                    if (document.hidden) {
+                        waitForScene(2000); // im Hintergrund-Tab startet die Szene erst beim Anzeigen
+                        return;
+                    }
+                    c.add('mode-fallback');
+                }, ms);
+            })(10000);
+        </script>
+        <!-- Ganze Einstiegsseite als ein klassisches Skript (läuft auch per Doppelklick); Quellen in intro/src/ -->
+        <script src="intro/intro.bundle.js" defer></script>
+        <link rel="stylesheet" href="intro/intro.css">
     </head>
-    <body class="aoa-entry-page glass-ui">
-        <div class="app-backdrop" data-app-backdrop aria-hidden="true"></div>
-        <main class="aoa-entry">
-            <a class="aoa-entry-brand" href="hauptseite.html" aria-label="OliKnolli – zur Hauptseite">
-                <span class="aoa-entry-logo" data-tilt aria-hidden="true">OK</span>
-                <span class="aoa-entry-text">
-                    <span class="aoa-entry-name">OliKnolli</span>
-                    <span class="aoa-entry-tagline">Dein persönliches Dashboard</span>
-                </span>
+    <body>
+        <a class="intro-skip" href="hauptseite.html">Direkt zum Dashboard <span aria-hidden="true">→</span></a>
+
+        <div class="intro-brand" aria-hidden="true">
+            <span class="intro-brand-logo">OK</span>
+            <span>OliKnolli</span>
+        </div>
+
+        <main class="intro-stage" id="intro-stage">
+            <h1 class="visually-hidden">OliKnolli – Einstieg</h1>
+
+            <!-- 3D-Szene (rein visuell; bedient wird über die Klickflächen unten) -->
+            <canvas class="intro-canvas" id="intro-canvas" aria-hidden="true"></canvas>
+
+            <!-- Standbild, falls JavaScript oder WebGL fehlt -->
+            <figure class="intro-fallback" id="intro-fallback">
+                <img src="assets/intro/poster.jpg" width="1600" height="1000" loading="lazy" decoding="async"
+                     alt="Ein alter Holzfernseher in einem dunklen, warm beleuchteten Raum. Auf dem Bildschirm eine Berglandschaft im Pixel-Stil bei Sonnenuntergang mit einem kleinen rot-weissen Propellerflugzeug.">
+            </figure>
+
+            <p class="intro-loader" id="intro-loader">Fernseher wird aufgewärmt<span class="intro-loader-dots" aria-hidden="true">…</span></p>
+
+            <button class="hotspot hotspot-tv" id="tv-power" type="button" aria-label="Fernseher einschalten" hidden></button>
+            <a class="hotspot hotspot-plane" id="plane-link" href="hauptseite.html" aria-label="Mit dem Flugzeug zum Dashboard fliegen">
+                <span class="plane-link-text">Mit dem Flugzeug zum Dashboard <span aria-hidden="true">✈</span></span>
             </a>
-            <a class="aoa-entry-button" href="hauptseite.html">
-                Zur Hauptseite <span aria-hidden="true">→</span>
-            </a>
+
+            <p class="intro-hint" id="intro-hint" data-mode="loading">
+                <span data-for="off">Fernseher einschalten <span class="intro-hint-sub">· Klick oder Enter</span></span>
+                <span data-for="on">Klick auf das Flugzeug – ab zum Dashboard</span>
+                <span data-for="fallback">Ein Klick auf den Button bringt dich zum Dashboard.</span>
+            </p>
+            <p class="visually-hidden" id="intro-status" role="status" aria-live="polite"></p>
         </main>
-        <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
-        <script src="site.js"></script>
-        <script src="background.js"></script>
+
+        <div class="intro-fade" id="intro-fade" aria-hidden="true"></div>
+
     </body>
 </html>

@@ -1,0 +1,14 @@
+{
+  "name": "oliknolli",
+  "private": true,
+  "description": "Statische Website OliKnolli. npm wird nur zum Bündeln der Einstiegsseite gebraucht.",
+  "scripts": {
+    "build": "esbuild intro/src/main.js --bundle --minify --format=iife --target=es2020 --legal-comments=eof --outfile=intro/intro.bundle.js",
+    "watch": "esbuild intro/src/main.js --bundle --format=iife --target=es2020 --sourcemap --watch --outfile=intro/intro.bundle.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "gsap": "3.13.0",
+    "three": "0.187.0"
+  }
+}

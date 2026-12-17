@@ -1,7 +1,6 @@
 $(function () {
     'use strict';
 
-    const ZURICH = { latitude: 47.3769, longitude: 8.5417 };
     const WINTERTHUR = { latitude: 47.4988, longitude: 8.7237 };
     const CAT_API_URL = 'https://api.thecatapi.com/v1/images/search';
     // Kraken: öffentliche Marktdaten ohne API-Key, mit eigenem CHF-Paar.
@@ -9,6 +8,7 @@ $(function () {
     const KRAKEN_TICKER_URL = 'https://api.kraken.com/0/public/Ticker';
     const KRAKEN_OHLC_URL = 'https://api.kraken.com/0/public/OHLC';
     const WEATHER_API_URL = 'https://api.open-meteo.com/v1/forecast';
+    const AIR_QUALITY_API_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
     const STATIONS_API_URL = 'https://data.geo.admin.ch/ch.bfe.ladestellen-elektromobilitaet/data/ch.bfe.ladestellen-elektromobilitaet.json';
     const STATIONS_STATUS_URL = 'https://data.geo.admin.ch/ch.bfe.ladestellen-elektromobilitaet/status/ch.bfe.ladestellen-elektromobilitaet.json';
     const GEOADMIN_SEARCH_URL = 'https://api3.geo.admin.ch/rest/services/ech/SearchServer';
@@ -48,15 +48,6 @@ $(function () {
         const status = error && error.status ? ` (HTTP ${error.status})` : '';
         const detail = error && error.responseJSON && error.responseJSON.message;
         return detail || `Die Anfrage ist fehlgeschlagen${status}. Bitte versuche es später erneut.`;
-    }
-
-    function formatDate(dateString) {
-        return new Intl.DateTimeFormat('de-CH', {
-            timeZone: 'Europe/Zurich',
-            weekday: 'short',
-            day: 'numeric',
-            month: 'numeric'
-        }).format(new Date(`${dateString}T12:00:00`));
     }
 
     async function loadCatImage() {
@@ -336,138 +327,614 @@ $(function () {
         }
     }
 
-    function renderWeatherChart(daily) {
-        if (!window.Highcharts) {
-            throw new Error('Das Diagramm konnte nicht geladen werden, weil Highcharts nicht verfügbar ist.');
-        }
+    /* ------------------------------------------------------------------
+       Wetter (Open-Meteo: Vorhersage + Luftqualität, Mondphase berechnet)
+       ------------------------------------------------------------------ */
+    const WEATHER_CACHE_MS = 10 * 60 * 1000;
+    const WEATHER_TIMEZONE = 'Europe/Zurich';
+    const weatherCities = [
+        { name: 'Zürich', latitude: 47.3769, longitude: 8.5417 },
+        { name: 'Winterthur', latitude: 47.4988, longitude: 8.7237 },
+        { name: 'Bern', latitude: 46.948, longitude: 7.4474 },
+        { name: 'Basel', latitude: 47.5596, longitude: 7.5886 },
+        { name: 'Genf', latitude: 46.2044, longitude: 6.1432 },
+        { name: 'Lugano', latitude: 46.0037, longitude: 8.9511 },
+        { name: 'St. Moritz', latitude: 46.4983, longitude: 9.8389 }
+    ];
+    const MAX_SEARCHED_CITIES = 3;
+    const weatherDetailCache = new Map();
+    let weatherOverview = new Map();
+    let selectedWeatherCity = weatherCities[0];
+    let weatherRequestId = 0;
+    let selectedWeatherDay = 0;
+    let currentWeatherForecast = null;
+    const WEATHER_FORECAST_DAYS = 14;
 
-        const dates = daily.time;
-        const maximums = daily.temperature_2m_max;
-        const minimums = daily.temperature_2m_min;
-        const precipitation = daily.precipitation_sum;
-        const expectedLength = 5;
-
-        if (
-            !Array.isArray(dates) || dates.length !== expectedLength ||
-            !Array.isArray(maximums) || maximums.length !== expectedLength ||
-            !Array.isArray(minimums) || minimums.length !== expectedLength ||
-            !Array.isArray(precipitation) || precipitation.length !== expectedLength
-        ) {
-            throw new Error('Die Wetter-API hat keine vollständige Fünf-Tage-Vorhersage geliefert.');
-        }
-        if ([...maximums, ...minimums, ...precipitation].some(value => !Number.isFinite(value))) {
-            throw new Error('Die Wetter-API hat ungültige Temperatur- oder Niederschlagswerte geliefert.');
-        }
-
-        const categories = dates.map(formatDate);
-        const todayMaximum = maximums[0];
-        const todayMinimum = minimums[0];
-        const todayPrecipitation = precipitation[0];
-
-        Highcharts.chart('weather-chart', {
-            chart: {
-                backgroundColor: 'transparent',
-                height: 245,
-                style: { fontFamily: 'inherit' },
-                spacing: [12, 8, 8, 8]
-            },
-            title: { text: null },
-            credits: { enabled: false },
-            accessibility: { enabled: false },
-            xAxis: {
-                categories,
-                lineColor: '#39334a',
-                tickColor: '#39334a',
-                labels: { style: { color: '#a39bb8', fontSize: '11px' } }
-            },
-            yAxis: [{
-                title: { text: 'Temperatur (°C)', style: { color: '#c4b5fd', fontSize: '11px' } },
-                labels: { format: '{value}°', style: { color: '#a39bb8' } },
-                gridLineColor: 'rgba(167, 139, 250, 0.1)'
-            }, {
-                title: { text: 'Niederschlag (mm)', style: { color: '#67e8f9', fontSize: '11px' } },
-                labels: { format: '{value} mm', style: { color: '#a39bb8' } },
-                opposite: true,
-                min: 0,
-                gridLineWidth: 0
-            }],
-            tooltip: {
-                shared: true,
-                backgroundColor: '#201c2b',
-                borderColor: '#49405f',
-                style: { color: '#f1effa' }
-            },
-            legend: {
-                itemStyle: { color: '#d8d1e8', fontWeight: '500' },
-                itemHoverStyle: { color: '#ffffff' }
-            },
-            plotOptions: {
-                series: {
-                    animation: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                        ? false
-                        : { duration: 450 }
-                },
-                column: { borderRadius: 4, maxPointWidth: 24 }
-            },
-            series: [{
-                type: 'spline',
-                name: 'Max. Temperatur',
-                data: maximums,
-                color: '#a78bfa',
-                lineWidth: 3,
-                marker: { enabled: true, radius: 3 }
-            }, {
-                type: 'spline',
-                name: 'Min. Temperatur',
-                data: minimums,
-                color: '#c4b5fd',
-                dashStyle: 'ShortDash',
-                lineWidth: 2,
-                marker: { enabled: true, radius: 2 }
-            }, {
-                type: 'column',
-                name: 'Niederschlag',
-                data: precipitation,
-                yAxis: 1,
-                color: 'rgba(103, 232, 249, 0.68)'
-            }]
-        });
-
-        $('#weather-summary').text(
-            `Heute: max. ${todayMaximum} °C, min. ${todayMinimum} °C · Niederschlag ${todayPrecipitation} mm`
-        );
+    // WMO-Wettercodes → deutscher Text, Symbol und Himmelsfarbe
+    function describeWeather(code, isDay) {
+        const day = isDay !== 0;
+        const table = [
+            [[0], day ? 'Sonnig' : 'Klar', day ? 'sun' : 'moon', 'clear'],
+            [[1], day ? 'Überwiegend sonnig' : 'Überwiegend klar', day ? 'partly-day' : 'partly-night', 'clear'],
+            [[2], 'Teilweise bewölkt', day ? 'partly-day' : 'partly-night', 'cloudy'],
+            [[3], 'Bedeckt', 'cloud', 'cloudy'],
+            [[45, 48], 'Nebel', 'fog', 'cloudy'],
+            [[51, 53, 55], 'Nieselregen', 'drizzle', 'rain'],
+            [[56, 57], 'Gefrierender Nieselregen', 'drizzle', 'rain'],
+            [[61], 'Leichter Regen', 'rain', 'rain'],
+            [[63], 'Regen', 'rain', 'rain'],
+            [[65], 'Starker Regen', 'rain', 'rain'],
+            [[66, 67], 'Gefrierender Regen', 'rain', 'rain'],
+            [[71], 'Leichter Schneefall', 'snow', 'snow'],
+            [[73], 'Schneefall', 'snow', 'snow'],
+            [[75], 'Starker Schneefall', 'snow', 'snow'],
+            [[77], 'Schneegriesel', 'snow', 'snow'],
+            [[80, 81], 'Regenschauer', 'rain', 'rain'],
+            [[82], 'Heftige Regenschauer', 'rain', 'rain'],
+            [[85, 86], 'Schneeschauer', 'snow', 'snow'],
+            [[95], 'Gewitter', 'storm', 'storm'],
+            [[96, 99], 'Gewitter mit Hagel', 'storm', 'storm']
+        ];
+        const match = table.find(entry => entry[0].includes(Number(code)));
+        const [, text, icon, sky] = match || [[], 'Unbekannt', 'cloud', 'cloudy'];
+        const skyName = !day && (sky === 'clear' || sky === 'cloudy') ? 'night' : `${sky}${sky === 'clear' || sky === 'cloudy' ? '-day' : ''}`;
+        return { text, icon, sky: skyName };
     }
 
-    async function loadWeather() {
-        const $button = $('#load-weather');
-        const restoreButton = setButtonLoading($button, 'Wetter wird geladen …');
-        setStatus('#weather-status', 'Wettervorhersage für Zürich wird abgerufen …');
+    function formatTemperature(value) {
+        const rounded = Math.round(Number(value));
+        if (!Number.isFinite(rounded)) {
+            return '–';
+        }
+        return `${rounded === 0 ? 0 : rounded}°`.replace('-', '−');
+    }
+
+    function timeFromIso(isoString) {
+        return typeof isoString === 'string' ? isoString.slice(11, 16) : '–';
+    }
+
+    // Kleine SVG-Symbole ohne innerHTML aufbauen
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    function svgElement(tag, attributes) {
+        const element = document.createElementNS(SVG_NS, tag);
+        Object.entries(attributes || {}).forEach(([name, value]) => element.setAttribute(name, String(value)));
+        return element;
+    }
+
+    function createWeatherIcon(kind, size) {
+        const svg = svgElement('svg', { viewBox: '0 0 32 32', width: size || 28, height: size || 28, class: 'weather-symbol', 'aria-hidden': 'true', focusable: 'false' });
+        const sun = (cx, cy, r) => {
+            const group = svgElement('g', { stroke: '#ffd34d', 'stroke-width': 2, 'stroke-linecap': 'round' });
+            for (let i = 0; i < 8; i += 1) {
+                const angle = i * Math.PI / 4;
+                group.append(svgElement('line', {
+                    x1: cx + Math.cos(angle) * (r + 2.5), y1: cy + Math.sin(angle) * (r + 2.5),
+                    x2: cx + Math.cos(angle) * (r + 5), y2: cy + Math.sin(angle) * (r + 5)
+                }));
+            }
+            group.append(svgElement('circle', { cx, cy, r, fill: '#ffd34d', stroke: 'none' }));
+            return group;
+        };
+        const moon = (transform) => svgElement('path', { d: 'M19 5.5a10.5 10.5 0 1 0 7.5 17.7A8.6 8.6 0 0 1 19 5.5Z', fill: '#e8ecf7', transform: transform || '' });
+        const cloud = (fill, transform) => svgElement('path', { d: 'M10 25h13.5a5.5 5.5 0 0 0 .6-10.97A7.5 7.5 0 0 0 9.6 15.2 5 5 0 0 0 10 25Z', fill, transform: transform || '' });
+        const drops = (color, length) => {
+            const group = svgElement('g', { stroke: color, 'stroke-width': 2, 'stroke-linecap': 'round' });
+            [11, 16, 21].forEach(x => group.append(svgElement('line', { x1: x, y1: 24, x2: x - 1.5, y2: 24 + length })));
+            return group;
+        };
+
+        switch (kind) {
+        case 'sun':
+            svg.append(sun(16, 16, 6));
+            break;
+        case 'moon':
+            svg.append(moon());
+            break;
+        case 'partly-day':
+            svg.append(sun(12, 11, 4.5), cloud('#f4f7fb', 'translate(2 2)'));
+            break;
+        case 'partly-night':
+            svg.append(moon('translate(-4 -3) scale(0.8)'), cloud('#e3e8f0', 'translate(2 2)'));
+            break;
+        case 'fog': {
+            const group = svgElement('g', { stroke: '#e6ebf2', 'stroke-width': 2.4, 'stroke-linecap': 'round' });
+            [[6, 12, 26], [4, 17, 24], [8, 22, 28]].forEach(([x1, y, x2]) => group.append(svgElement('line', { x1, y1: y, x2, y2: y })));
+            svg.append(group);
+            break;
+        }
+        case 'drizzle':
+            svg.append(cloud('#f4f7fb', 'translate(0 -5)'), drops('#7cc4ff', 3));
+            break;
+        case 'rain':
+            svg.append(cloud('#e3e8f0', 'translate(0 -5)'), drops('#4fa8ff', 5.5));
+            break;
+        case 'snow': {
+            svg.append(cloud('#f4f7fb', 'translate(0 -5)'));
+            [[11, 26], [16, 29], [21, 26]].forEach(([cx, cy]) => svg.append(svgElement('circle', { cx, cy, r: 1.6, fill: '#ffffff' })));
+            break;
+        }
+        case 'storm':
+            svg.append(cloud('#c9d2de', 'translate(0 -5)'), svgElement('path', { d: 'M17 20l-4 6h3.5l-1.5 5 5-7h-3.5l1.5-4Z', fill: '#ffd34d' }));
+            break;
+        default:
+            svg.append(cloud('#f4f7fb'));
+        }
+        return svg;
+    }
+
+    async function requestOpenMeteo(url, data) {
+        const response = await $.ajax({ url, data, dataType: 'json', timeout: 20000 });
+        if (!response || response.error) {
+            throw new Error(`Die Wetter-API meldet einen Fehler${response && response.reason ? `: ${response.reason}` : ''}.`);
+        }
+        return response;
+    }
+
+    function cityKey(city) {
+        return `${city.latitude.toFixed(3)},${city.longitude.toFixed(3)}`;
+    }
+
+    // Ein Aufruf für alle Orte der Liste: aktuelle Temperatur, Wetterlage, Hoch/Tief heute
+    async function loadWeatherOverview() {
+        const response = await requestOpenMeteo(WEATHER_API_URL, {
+            latitude: weatherCities.map(city => city.latitude).join(','),
+            longitude: weatherCities.map(city => city.longitude).join(','),
+            current: 'temperature_2m,weather_code,is_day',
+            daily: 'temperature_2m_max,temperature_2m_min',
+            forecast_days: 1,
+            timezone: WEATHER_TIMEZONE
+        });
+        const list = Array.isArray(response) ? response : [response];
+        const overview = new Map();
+        weatherCities.forEach(function (city, index) {
+            const entry = list[index];
+            if (entry && entry.current && entry.daily) {
+                overview.set(cityKey(city), {
+                    temperature: entry.current.temperature_2m,
+                    code: entry.current.weather_code,
+                    isDay: entry.current.is_day,
+                    max: entry.daily.temperature_2m_max[0],
+                    min: entry.daily.temperature_2m_min[0]
+                });
+            }
+        });
+        weatherOverview = overview;
+    }
+
+    async function loadWeatherDetail(city) {
+        const key = cityKey(city);
+        const cached = weatherDetailCache.get(key);
+        if (cached && Date.now() - cached.time < WEATHER_CACHE_MS) {
+            return cached.value;
+        }
+        const location = { latitude: city.latitude, longitude: city.longitude, timezone: WEATHER_TIMEZONE };
+        const [forecast, air] = await Promise.all([
+            requestOpenMeteo(WEATHER_API_URL, {
+                ...location,
+                current: 'temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index',
+                hourly: 'temperature_2m,weather_code,precipitation_probability,is_day',
+                daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_probability_max',
+                forecast_days: WEATHER_FORECAST_DAYS,
+                wind_speed_unit: 'kmh'
+            }),
+            requestOpenMeteo(AIR_QUALITY_API_URL, { ...location, current: 'european_aqi,pm2_5,pm10' }).catch(function (error) {
+                console.warn('Luftqualität nicht verfügbar:', error);
+                return null;
+            })
+        ]);
+        if (!forecast.current || !forecast.hourly || !forecast.daily) {
+            throw new Error('Die Wetter-API hat keine vollständige Vorhersage geliefert.');
+        }
+        const value = { forecast, air };
+        weatherDetailCache.set(key, { time: Date.now(), value });
+        return value;
+    }
+
+    function renderWeatherCities() {
+        const list = document.getElementById('weather-cities');
+        list.replaceChildren(...weatherCities.map(function (city, index) {
+            const data = weatherOverview.get(cityKey(city));
+            const info = data ? describeWeather(data.code, data.isDay) : { text: 'Keine Daten', sky: 'cloudy-day' };
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'weather-city';
+            button.dataset.cityIndex = String(index);
+            button.dataset.sky = info.sky;
+            button.setAttribute('aria-pressed', String(city === selectedWeatherCity));
+
+            const top = document.createElement('span');
+            top.className = 'weather-city-top';
+            const name = document.createElement('span');
+            name.className = 'weather-city-name';
+            name.textContent = city.name;
+            const temperature = document.createElement('span');
+            temperature.className = 'weather-city-temp';
+            temperature.textContent = data ? formatTemperature(data.temperature) : '–';
+            top.append(name, temperature);
+
+            const bottom = document.createElement('span');
+            bottom.className = 'weather-city-bottom';
+            const condition = document.createElement('span');
+            condition.textContent = city.searched ? `${info.text} · gesucht` : info.text;
+            const range = document.createElement('span');
+            range.textContent = data ? `H: ${formatTemperature(data.max)} T: ${formatTemperature(data.min)}` : '';
+            bottom.append(condition, range);
+
+            button.append(top, bottom);
+            const item = document.createElement('li');
+            item.append(button);
+            return item;
+        }));
+    }
+
+    function placeScaleDot(dotId, ratio) {
+        const clamped = Math.min(1, Math.max(0, ratio));
+        document.getElementById(dotId).style.left = `${(clamped * 100).toFixed(1)}%`;
+    }
+
+    function renderAirQuality(air) {
+        const current = air && air.current;
+        const value = current ? Number(current.european_aqi) : NaN;
+        if (!Number.isFinite(value)) {
+            $('#weather-aqi').text('–');
+            $('#weather-aqi-label').text('nicht verfügbar');
+            $('#weather-aqi-note').text('Die Luftqualität konnte nicht geladen werden.');
+            placeScaleDot('weather-aqi-dot', 0);
+            return;
+        }
+        const levels = [[20, 'Gut'], [40, 'Ordentlich'], [60, 'Mässig'], [80, 'Schlecht'], [100, 'Sehr schlecht'], [Infinity, 'Extrem schlecht']];
+        const label = levels.find(level => value <= level[0])[1];
+        $('#weather-aqi').text(Math.round(value));
+        $('#weather-aqi-label').text(label);
+        placeScaleDot('weather-aqi-dot', value / 100);
+        const pm25 = Number(current.pm2_5);
+        const pm10 = Number(current.pm10);
+        $('#weather-aqi-note').text(`Europäischer Index (EAQI). Feinstaub PM2.5: ${Number.isFinite(pm25) ? Math.round(pm25) : '–'} µg/m³, PM10: ${Number.isFinite(pm10) ? Math.round(pm10) : '–'} µg/m³.`);
+    }
+
+    const longDayFormat = new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    const shortDayFormat = new Intl.DateTimeFormat('de-CH', { weekday: 'short', timeZone: 'UTC' });
+
+    function dayLabel(date, index, long) {
+        if (index === 0) {
+            return 'Heute';
+        }
+        if (index === 1) {
+            return 'Morgen';
+        }
+        const value = new Date(`${date}T12:00:00Z`);
+        return long ? longDayFormat.format(value) : shortDayFormat.format(value).replace('.', '');
+    }
+
+    // Stunden für den gewählten Tag: heute ab der aktuellen Stunde (24 h), sonst 0–23 Uhr.
+    function renderHourly(forecast, dayIndex) {
+        const hourly = forecast.hourly;
+        const date = forecast.daily.time[dayIndex];
+        let indices;
+        if (dayIndex === 0) {
+            const nowHour = `${forecast.current.time.slice(0, 13)}:00`;
+            const start = Math.max(0, hourly.time.indexOf(nowHour));
+            indices = hourly.time.slice(start, start + 24).map((value, offset) => start + offset);
+        } else {
+            indices = hourly.time.map((value, index) => (value.startsWith(date) ? index : -1)).filter(index => index >= 0);
+        }
+        $('#weather-hourly-title').text(dayIndex === 0 ? 'Nächste 24 Stunden' : `Stündlich · ${dayLabel(date, dayIndex, true)}`);
+
+        const list = document.getElementById('weather-hourly');
+        list.scrollLeft = 0;
+        list.replaceChildren(...indices.map(function (index, position) {
+            const time = hourly.time[index];
+            const info = describeWeather(hourly.weather_code[index], hourly.is_day[index]);
+            const item = document.createElement('li');
+            const label = document.createElement('span');
+            label.className = 'weather-hour-time';
+            label.textContent = dayIndex === 0 && position === 0 ? 'Jetzt' : `${time.slice(11, 13)} Uhr`;
+            const rain = document.createElement('span');
+            rain.className = 'weather-hour-rain';
+            const probability = Number(hourly.precipitation_probability[index]);
+            rain.textContent = probability >= 20 ? `${probability} %` : '';
+            const temperature = document.createElement('span');
+            temperature.className = 'weather-hour-temp';
+            temperature.textContent = formatTemperature(hourly.temperature_2m[index]);
+            const hidden = document.createElement('span');
+            hidden.className = 'visually-hidden';
+            hidden.textContent = info.text;
+            item.append(label, createWeatherIcon(info.icon, 26), hidden, rain, temperature);
+            return item;
+        }));
+    }
+
+    function temperatureColor(value) {
+        const stops = [[-10, [138, 180, 255]], [0, [111, 211, 255]], [10, [126, 224, 138]], [20, [255, 211, 77]], [30, [255, 138, 61]]];
+        if (value <= stops[0][0]) {
+            return `rgb(${stops[0][1].join(',')})`;
+        }
+        for (let i = 1; i < stops.length; i += 1) {
+            if (value <= stops[i][0]) {
+                const [t0, c0] = stops[i - 1];
+                const [t1, c1] = stops[i];
+                const ratio = (value - t0) / (t1 - t0);
+                return `rgb(${c0.map((channel, k) => Math.round(channel + (c1[k] - channel) * ratio)).join(',')})`;
+            }
+        }
+        return `rgb(${stops[stops.length - 1][1].join(',')})`;
+    }
+
+    function renderDaily(daily, currentTemperature, selectedDay) {
+        const weekMin = Math.min(...daily.temperature_2m_min);
+        const weekMax = Math.max(...daily.temperature_2m_max);
+        const span = Math.max(1, weekMax - weekMin);
+        $('#weather-daily-title').text(`${daily.time.length}-Tage-Vorhersage`);
+
+        const list = document.getElementById('weather-daily');
+        list.replaceChildren(...daily.time.map(function (date, index) {
+            const info = describeWeather(daily.weather_code[index], 1);
+            const min = daily.temperature_2m_min[index];
+            const max = daily.temperature_2m_max[index];
+            const item = document.createElement('li');
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'weather-day';
+            button.dataset.dayIndex = String(index);
+            button.setAttribute('aria-pressed', String(index === selectedDay));
+
+            const day = document.createElement('span');
+            day.className = 'weather-day-name';
+            day.textContent = dayLabel(date, index, false);
+            if (index > 1) {
+                const dateText = document.createElement('small');
+                dateText.textContent = `${Number(date.slice(8, 10))}.${Number(date.slice(5, 7))}.`;
+                day.append(' ', dateText);
+            }
+
+            const symbol = document.createElement('span');
+            symbol.className = 'weather-day-symbol';
+            symbol.append(createWeatherIcon(info.icon, 24));
+            const probability = Number(daily.precipitation_probability_max[index]);
+            if (probability >= 20) {
+                const rain = document.createElement('span');
+                rain.className = 'weather-hour-rain';
+                rain.textContent = `${probability} %`;
+                symbol.append(rain);
+            }
+
+            const low = document.createElement('span');
+            low.className = 'weather-day-min';
+            low.textContent = formatTemperature(min);
+
+            const bar = document.createElement('span');
+            bar.className = 'weather-range';
+            const fill = document.createElement('span');
+            fill.className = 'weather-range-fill';
+            fill.style.left = `${((min - weekMin) / span * 100).toFixed(1)}%`;
+            fill.style.width = `${Math.max(4, (max - min) / span * 100).toFixed(1)}%`;
+            fill.style.background = `linear-gradient(90deg, ${temperatureColor(min)}, ${temperatureColor(max)})`;
+            bar.append(fill);
+            if (index === 0 && Number.isFinite(currentTemperature)) {
+                const now = document.createElement('span');
+                now.className = 'weather-range-now';
+                now.style.left = `${(Math.min(Math.max((currentTemperature - weekMin) / span, 0), 1) * 100).toFixed(1)}%`;
+                bar.append(now);
+            }
+
+            const high = document.createElement('span');
+            high.className = 'weather-day-max';
+            high.textContent = formatTemperature(max);
+
+            const hidden = document.createElement('span');
+            hidden.className = 'visually-hidden';
+            hidden.textContent = `${dayLabel(date, index, true)}: ${info.text}, tief ${formatTemperature(min)}, hoch ${formatTemperature(max)}. Stunden anzeigen.`;
+
+            button.append(day, symbol, low, bar, high, hidden);
+            item.append(button);
+            return item;
+        }));
+    }
+
+    function windDirectionName(degrees) {
+        const names = ['Nord', 'Nordost', 'Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest'];
+        return names[Math.round(((Number(degrees) % 360) + 360) % 360 / 45) % 8];
+    }
+
+    function renderWind(current) {
+        const speed = Math.round(current.wind_speed_10m);
+        const direction = Number(current.wind_direction_10m);
+        const gusts = Math.round(current.wind_gusts_10m);
+        const svg = svgElement('svg', { viewBox: '0 0 120 120', class: 'weather-compass-svg', 'aria-hidden': 'true', focusable: 'false' });
+        svg.append(svgElement('circle', { cx: 60, cy: 60, r: 50, fill: 'none', stroke: 'rgba(255,255,255,0.18)', 'stroke-width': 10 }));
+        for (let i = 0; i < 72; i += 1) {
+            const angle = i * 5 * Math.PI / 180;
+            const long = i % 18 === 0;
+            svg.append(svgElement('line', {
+                x1: 60 + Math.sin(angle) * 45, y1: 60 - Math.cos(angle) * 45,
+                x2: 60 + Math.sin(angle) * (long ? 55 : 52), y2: 60 - Math.cos(angle) * (long ? 55 : 52),
+                stroke: long ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.35)', 'stroke-width': long ? 1.6 : 1
+            }));
+        }
+        [['N', 60, 25], ['O', 96, 64], ['S', 60, 101], ['W', 24, 64]].forEach(function ([letter, x, y]) {
+            const text = svgElement('text', { x, y, 'text-anchor': 'middle', class: 'weather-compass-letter' });
+            text.textContent = letter;
+            svg.append(text);
+        });
+        // Pfeil zeigt, wohin der Wind weht (Richtung + 180°)
+        const arrow = svgElement('g', { transform: `rotate(${(direction + 180) % 360} 60 60)` });
+        arrow.append(
+            svgElement('line', { x1: 60, y1: 98, x2: 60, y2: 24, stroke: '#ffffff', 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
+            svgElement('path', { d: 'M60 16l6 11h-12Z', fill: '#ffffff' }),
+            svgElement('circle', { cx: 60, cy: 98, r: 3.5, fill: 'none', stroke: '#ffffff', 'stroke-width': 2 })
+        );
+        svg.append(arrow);
+        svg.append(svgElement('circle', { cx: 60, cy: 60, r: 17, fill: 'rgba(15,25,45,0.55)' }));
+        const value = svgElement('text', { x: 60, y: 61, 'text-anchor': 'middle', class: 'weather-compass-value' });
+        value.textContent = String(speed);
+        const unit = svgElement('text', { x: 60, y: 72, 'text-anchor': 'middle', class: 'weather-compass-unit' });
+        unit.textContent = 'km/h';
+        svg.append(value, unit);
+
+        $('#weather-compass').empty().append(svg)
+            .attr('aria-label', `Wind aus ${windDirectionName(direction)} mit ${speed} km/h, Böen bis ${gusts} km/h`);
+        $('#weather-gusts').text(`Aus ${windDirectionName(direction)} · Böen ${gusts} km/h`);
+    }
+
+    // Mondphase lokal berechnen (Bezug: Neumond am 6. Januar 2000, 18:14 UTC)
+    function renderMoon() {
+        const synodicMonth = 29.530588853;
+        const reference = Date.UTC(2000, 0, 6, 18, 14);
+        const phase = (((Date.now() - reference) / 86400000 / synodicMonth) % 1 + 1) % 1;
+        const illumination = (1 - Math.cos(2 * Math.PI * phase)) / 2;
+        const names = [[0.03, 'Neumond'], [0.22, 'Zunehmende Sichel'], [0.28, 'Erstes Viertel'], [0.47, 'Zunehmender Mond'], [0.53, 'Vollmond'], [0.72, 'Abnehmender Mond'], [0.78, 'Letztes Viertel'], [0.97, 'Abnehmende Sichel'], [1.01, 'Neumond']];
+        const name = names.find(entry => phase < entry[0])[1];
+        const daysToFull = (phase < 0.5 ? 0.5 - phase : 1.5 - phase) * synodicMonth;
+
+        const r = 38;
+        const cosine = Math.cos(2 * Math.PI * phase);
+        const waxing = phase < 0.5;
+        const innerSweep = waxing ? (cosine > 0 ? 0 : 1) : (cosine > 0 ? 1 : 0);
+        const svg = svgElement('svg', { viewBox: '0 0 100 100', class: 'weather-moon-svg', 'aria-hidden': 'true', focusable: 'false' });
+        svg.append(svgElement('circle', { cx: 50, cy: 50, r, fill: 'rgba(15, 22, 40, 0.75)', stroke: 'rgba(255,255,255,0.25)', 'stroke-width': 1 }));
+        svg.append(svgElement('path', {
+            d: `M50 ${50 - r} A${r} ${r} 0 0 ${waxing ? 1 : 0} 50 ${50 + r} A${Math.abs(cosine * r).toFixed(2)} ${r} 0 0 ${innerSweep} 50 ${50 - r}Z`,
+            fill: '#e9ecf4'
+        }));
+
+        $('#weather-moon').empty().append(svg)
+            .attr('aria-label', `${name}, ${Math.round(illumination * 100)} Prozent beleuchtet`);
+        $('#weather-moon-title').text(name);
+        $('#weather-moon-note').text(`${Math.round(illumination * 100)} % beleuchtet · Vollmond in ${Math.round(daysToFull)} ${Math.round(daysToFull) === 1 ? 'Tag' : 'Tagen'}`);
+    }
+
+    function renderSun(daily, dayIndex) {
+        const sunrise = daily.sunrise[dayIndex];
+        const sunset = daily.sunset[dayIndex];
+        $('#weather-sun-title').text(dayIndex === 0 ? 'Sonnenuntergang' : `Sonnenuntergang · ${dayLabel(daily.time[dayIndex], dayIndex, false)}`);
+        $('#weather-sunset').text(timeFromIso(sunset));
+        $('#weather-sunrise').text(`Sonnenaufgang: ${timeFromIso(sunrise)}`);
+
+        // Position der Sonne zwischen Auf- und Untergang (lokale Zeit Europe/Zurich)
+        const nowLocal = new Intl.DateTimeFormat('sv-SE', { timeZone: WEATHER_TIMEZONE, hour: '2-digit', minute: '2-digit' }).format(new Date());
+        const toMinutes = text => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
+        // Sonnenpunkt nur für heute zeigen
+        const progress = dayIndex !== 0 ? -1 : (toMinutes(nowLocal) - toMinutes(timeFromIso(sunrise))) / (toMinutes(timeFromIso(sunset)) - toMinutes(timeFromIso(sunrise)));
+        const svg = svgElement('svg', { viewBox: '0 0 120 44', class: 'weather-sun-svg', 'aria-hidden': 'true', focusable: 'false' });
+        svg.append(svgElement('line', { x1: 4, y1: 36, x2: 116, y2: 36, stroke: 'rgba(255,255,255,0.35)', 'stroke-width': 1 }));
+        svg.append(svgElement('path', { d: 'M10 36 Q60 -12 110 36', fill: 'none', stroke: 'rgba(255,255,255,0.55)', 'stroke-width': 1.6, 'stroke-dasharray': '3 3' }));
+        if (progress >= 0 && progress <= 1) {
+            const t = progress;
+            const x = (1 - t) * (1 - t) * 10 + 2 * (1 - t) * t * 60 + t * t * 110;
+            const y = (1 - t) * (1 - t) * 36 + 2 * (1 - t) * t * -12 + t * t * 36;
+            svg.append(svgElement('circle', { cx: x.toFixed(1), cy: y.toFixed(1), r: 4.5, fill: '#ffd34d' }));
+        }
+        $('#weather-sun-arc').empty().append(svg);
+    }
+
+    // Heute: aktueller UV-Wert. Andere Tage: Tageshöchstwert aus der Vorhersage.
+    function renderUv(current, daily, dayIndex) {
+        const maximum = Number(daily.uv_index_max[dayIndex]);
+        const uv = dayIndex === 0 ? Number(current.uv_index) : maximum;
+        const value = Number.isFinite(uv) ? Math.round(uv) : NaN;
+        const levels = [[2, 'Niedrig'], [5, 'Mässig'], [7, 'Hoch'], [10, 'Sehr hoch'], [Infinity, 'Extrem']];
+        const label = Number.isFinite(value) ? levels.find(level => value <= level[0])[1] : 'nicht verfügbar';
+        $('#weather-uv-title').text(dayIndex === 0 ? 'UV-Index' : `UV-Höchstwert · ${dayLabel(daily.time[dayIndex], dayIndex, false)}`);
+        $('#weather-uv').text(Number.isFinite(value) ? value : '–');
+        $('#weather-uv-label').text(label);
+        placeScaleDot('weather-uv-dot', (Number.isFinite(uv) ? uv : 0) / 11);
+        $('#weather-uv-note').text(dayIndex === 0 && Number.isFinite(maximum) ? `Höchstwert heute: ${Math.round(maximum)}` : 'Höchster erwarteter Wert des Tages.');
+    }
+
+    // Alles, was vom gewählten Tag abhängt
+    function renderWeatherDay(forecast, dayIndex) {
+        selectedWeatherDay = dayIndex;
+        renderHourly(forecast, dayIndex);
+        renderDaily(forecast.daily, forecast.current.temperature_2m, dayIndex);
+        renderSun(forecast.daily, dayIndex);
+        renderUv(forecast.current, forecast.daily, dayIndex);
+    }
+
+    function renderWeatherDetail(city, detail) {
+        const { forecast, air } = detail;
+        const current = forecast.current;
+        const info = describeWeather(current.weather_code, current.is_day);
+        currentWeatherForecast = forecast;
+
+        $('.weather-app').attr('data-sky', info.sky);
+        $('#weather-title').text(city.name);
+        $('#weather-temp').text(formatTemperature(current.temperature_2m));
+        $('#weather-condition').text(info.text);
+        $('#weather-summary').text(`H: ${formatTemperature(forecast.daily.temperature_2m_max[0])}  T: ${formatTemperature(forecast.daily.temperature_2m_min[0])}`);
+
+        renderAirQuality(air);
+        renderWind(current);
+        renderMoon();
+        renderWeatherDay(forecast, Math.min(selectedWeatherDay, forecast.daily.time.length - 1));
+    }
+
+    async function showWeatherFor(city, options) {
+        const forceRefresh = Boolean(options && options.forceRefresh);
+        const requestId = ++weatherRequestId;
+        if (city !== selectedWeatherCity) {
+            selectedWeatherDay = 0;
+        }
+        selectedWeatherCity = city;
+        renderWeatherCities();
+        $('#load-weather').prop('disabled', true);
+        $('.weather-main').attr('aria-busy', 'true');
+        setStatus('#weather-status', `Wetter für ${city.name} wird geladen …`);
+        if (forceRefresh) {
+            weatherDetailCache.delete(cityKey(city));
+        }
 
         try {
-            const response = await $.ajax({
-                url: WEATHER_API_URL,
-                data: {
-                    latitude: ZURICH.latitude,
-                    longitude: ZURICH.longitude,
-                    daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum',
-                    forecast_days: 5,
-                    timezone: 'Europe/Zurich'
-                },
-                dataType: 'json',
-                timeout: 20000
-            });
-
-            if (!response || !response.daily) {
-                throw new Error('Die Wetter-API hat keine Vorhersagedaten geliefert.');
+            const detail = await loadWeatherDetail(city);
+            if (requestId !== weatherRequestId) {
+                return;
             }
-            renderWeatherChart(response.daily);
-            setStatus('#weather-status', 'Fünf-Tage-Vorhersage für Zürich erfolgreich geladen.');
+            renderWeatherDetail(city, detail);
+            const updated = new Intl.DateTimeFormat('de-CH', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+            setStatus('#weather-status', `Wetterdaten und Luftqualität: Open-Meteo.com · Stand ${updated} Uhr · Mondphase berechnet.`);
         } catch (error) {
+            if (requestId !== weatherRequestId) {
+                return;
+            }
             console.error('Wetter konnte nicht geladen werden:', error);
             setStatus('#weather-status', error.message || formatRequestError(error), true);
         } finally {
-            restoreButton();
+            if (requestId === weatherRequestId) {
+                $('#load-weather').prop('disabled', false);
+                $('.weather-main').removeAttr('aria-busy');
+            }
         }
+    }
+
+    async function loadWeather(options) {
+        try {
+            await loadWeatherOverview();
+        } catch (error) {
+            console.warn('Übersicht der Orte nicht verfügbar:', error);
+        }
+        await showWeatherFor(selectedWeatherCity, options);
+    }
+
+    async function addSearchedWeatherCity(query) {
+        const location = await findSwissLocation(query, 'gg25,zipcode,gazetteer');
+        // Beschriftungen: "Luzern (LU)", "6003 - Luzern" (PLZ) oder "Matterhorn (VS) - Zermatt"
+        const parts = location.label.split(' - ');
+        const rawName = /^\d{4}$/.test(parts[0].trim()) && parts[1] ? `${parts[1]} ${parts[0].trim()}` : parts[0];
+        const city = {
+            name: rawName.replace(/\s*\([A-Z]{2}\)\s*$/, '').trim() || location.label,
+            latitude: location.latitude,
+            longitude: location.longitude,
+            searched: true
+        };
+        const existing = weatherCities.find(entry => cityKey(entry) === cityKey(city));
+        if (existing) {
+            return existing;
+        }
+        weatherCities.unshift(city);
+        const searched = weatherCities.filter(entry => entry.searched);
+        if (searched.length > MAX_SEARCHED_CITIES) {
+            weatherCities.splice(weatherCities.lastIndexOf(searched[searched.length - 1]), 1);
+        }
+        return city;
     }
 
     /* ------------------------------------------------------------------
@@ -854,7 +1321,8 @@ $(function () {
     let suggestionTimer = null;
     let suggestionRequest = null;
 
-    function updateSearchSuggestions(query) {
+    // Vorschläge für ein Suchfeld (<datalist>) vom swisstopo SearchServer holen.
+    function updateSearchSuggestions(query, datalistId, origins) {
         window.clearTimeout(suggestionTimer);
         if (suggestionRequest) {
             suggestionRequest.abort();
@@ -866,12 +1334,12 @@ $(function () {
         suggestionTimer = window.setTimeout(function () {
             suggestionRequest = $.ajax({
                 url: GEOADMIN_SEARCH_URL,
-                data: { searchText: query, type: 'locations', origins: 'zipcode,gg25,gazetteer,address', limit: 6, sr: 4326 },
+                data: { searchText: query, type: 'locations', origins, limit: 6, sr: 4326 },
                 dataType: 'json',
                 timeout: 10000
             });
             suggestionRequest.then(function (response) {
-                const datalist = document.getElementById('map-place-suggestions');
+                const datalist = document.getElementById(datalistId);
                 const labels = [...new Set((response && response.results ? response.results : [])
                     .map(result => cleanSearchLabel(result.attrs && result.attrs.label))
                     .filter(Boolean))];
@@ -1320,7 +1788,60 @@ $(function () {
        Ereignisse
        ------------------------------------------------------------------ */
     $('#load-cat').on('click', loadCatImage);
-    $('#load-weather').on('click', loadWeather);
+    $('#load-weather').on('click', function () {
+        loadWeather({ forceRefresh: true });
+    });
+    $('#weather-cities').on('click', '.weather-city', function () {
+        const city = weatherCities[Number(this.dataset.cityIndex)];
+        if (city) {
+            showWeatherFor(city);
+        }
+    });
+    $('#weather-daily').on('click', '.weather-day', function () {
+        if (currentWeatherForecast) {
+            renderWeatherDay(currentWeatherForecast, Number(this.dataset.dayIndex));
+        }
+    });
+    $('#weather-search').on('input', function (event) {
+        const value = this.value.trim();
+        // Vorschlag aus der Liste gewählt → sofort suchen (Chrome/Edge: insertReplacementText, sonst exakter Treffer)
+        const pickedSuggestion = (event.originalEvent && event.originalEvent.inputType === 'insertReplacementText') ||
+            [...document.querySelectorAll('#weather-search-suggestions option')].some(option => option.value === value);
+        if (pickedSuggestion && value) {
+            this.form.requestSubmit();
+            return;
+        }
+        // Nur Gemeinden und Postleitzahlen vorschlagen (keine Autobahnausfahrten o. Ä.)
+        updateSearchSuggestions(value, 'weather-search-suggestions', 'gg25,zipcode');
+    });
+    $('#weather-search-form').on('submit', async function (event) {
+        event.preventDefault();
+        const query = $('#weather-search').val().trim();
+        if (!query) {
+            setStatus('#weather-status', 'Bitte gib einen Ort oder eine Postleitzahl ein.', true);
+            $('#weather-search').trigger('focus');
+            return;
+        }
+        const $button = $('#weather-search-submit').prop('disabled', true);
+        setStatus('#weather-status', `Suche nach „${query}“ …`);
+        try {
+            const city = await addSearchedWeatherCity(query);
+            selectedWeatherCity = city;
+            selectedWeatherDay = 0;
+            $('#weather-search-suggestions').empty();
+            $('#weather-search').val('');
+            await loadWeather();
+            // Der SearchServer sucht unscharf (Tippfehler-tolerant): gefundenen Ort klar nennen.
+            if (!$('#weather-status').hasClass('status-error')) {
+                setStatus('#weather-status', `Suchergebnis für „${query}“: ${city.name}. ${$('#weather-status').text()}`);
+            }
+        } catch (error) {
+            console.error('Ort für das Wetter nicht gefunden:', error);
+            setStatus('#weather-status', error.message || formatRequestError(error), true);
+        } finally {
+            $button.prop('disabled', false);
+        }
+    });
 
     $('#load-bitcoin').on('click', function () {
         loadBitcoin({ forceRefresh: true });
@@ -1399,7 +1920,7 @@ $(function () {
     });
 
     $('#map-place').on('input', function () {
-        updateSearchSuggestions(this.value.trim());
+        updateSearchSuggestions(this.value.trim(), 'map-place-suggestions', 'zipcode,gg25,gazetteer,address');
     });
 
     $('#map-search-form').on('submit', async function (event) {
@@ -1429,6 +1950,7 @@ $(function () {
 
     initMap();
     loadBitcoin();
+    loadWeather();
 
     $('#application-form-shell :input').prop('disabled', true);
 

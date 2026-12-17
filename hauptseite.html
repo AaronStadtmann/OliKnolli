@@ -6,6 +6,18 @@
         <meta name="description" content="OliKnolli Dashboard für Bitcoin, Wetter, Katzenbilder, Ladestationen und Karten.">
         <meta name="theme-color" content="#0c0b12">
         <title>Dashboard · OliKnolli</title>
+        <script>
+            /* Kommt man vom Intro (?von=intro), wird das Dashboard sanft eingeblendet. Der Parameter wird danach aus der URL entfernt. */
+            (function () {
+                try {
+                    if (new URLSearchParams(location.search).get('von') !== 'intro') return;
+                    document.documentElement.classList.add('from-intro');
+                    history.replaceState(null, '', location.pathname + location.hash);
+                } catch (fehler) {
+                    /* replaceState kann unter file:// scheitern – die Animation läuft trotzdem. */
+                }
+            })();
+        </script>
         <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23a78bfa'/%3E%3Ctext x='32' y='42' font-family='Arial' font-size='26' font-weight='700' text-anchor='middle' fill='%23171126'%3EOK%3C/text%3E%3C/svg%3E">
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css" integrity="sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI=" crossorigin="anonymous">
@@ -82,7 +94,7 @@
                 <section class="dashboard-intro" aria-labelledby="page-title">
                     <p class="eyebrow mb-2">Dein persönliches Dashboard</p>
                     <h1 id="page-title" class="mb-2">Alles auf einen Blick</h1>
-                    <p class="intro-text mb-0">Aktuelle Informationen und praktische Dienste an einem Ort. Bitcoin-Kurs und Karte laden direkt, Katzenbild, Ladestationen und Wetter auf Klick.</p>
+                    <p class="intro-text mb-0">Aktuelle Informationen und praktische Dienste an einem Ort. Bitcoin-Kurs, Karte und Wetter laden direkt, Katzenbild und Ladestationen auf Klick.</p>
                 </section>
 
                 <div class="row g-3 g-lg-4">
@@ -254,25 +266,79 @@
                     </section>
 
                     <section id="wetter" class="col-12 dashboard-section" aria-labelledby="weather-title">
-                        <div class="dashboard-card h-100">
-                            <div class="card-heading d-flex flex-wrap justify-content-between align-items-start gap-3">
-                                <div>
-                                    <p class="card-kicker mb-1">Fixer Standort</p>
-                                    <h2 id="weather-title" class="h4 mb-0">Aktuelles Wetter</h2>
-                                </div>
-                                <button id="load-weather" class="btn btn-primary" type="button">Wetter laden</button>
-                            </div>
-                            <div class="weather-chart mt-3">
-                                <div class="weather-chart-heading">
-                                    <div>
-                                        <p class="chart-label mb-1">Wetter für Zürich</p>
-                                        <p id="weather-summary" class="placeholder-caption mb-0">Temperatur und Niederschlag für die nächsten fünf Tage.</p>
+                        <div class="dashboard-card weather-app" data-sky="cloudy-day">
+                            <div class="weather-layout">
+                                <aside class="weather-sidebar" aria-label="Orte für das Wetter">
+                                    <form id="weather-search-form" class="weather-search" role="search">
+                                        <label class="visually-hidden" for="weather-search">Ort für das Wetter suchen</label>
+                                        <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+                                        <input id="weather-search" type="search" list="weather-search-suggestions" autocomplete="off" placeholder="Ort / PLZ" aria-describedby="weather-status">
+                                        <datalist id="weather-search-suggestions"></datalist>
+                                        <button id="weather-search-submit" class="weather-search-button" type="submit">Suchen</button>
+                                    </form>
+                                    <ul id="weather-cities" class="weather-cities"></ul>
+                                </aside>
+
+                                <div class="weather-main">
+                                    <header class="weather-hero">
+                                        <button id="load-weather" class="weather-refresh" type="button" aria-label="Wetter aktualisieren" title="Aktualisieren">
+                                            <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+                                        </button>
+                                        <p class="weather-hero-kicker">Wetter</p>
+                                        <h2 id="weather-title" class="weather-place">Zürich</h2>
+                                        <p id="weather-temp" class="weather-temp">–</p>
+                                        <p id="weather-condition" class="weather-condition">Wird geladen …</p>
+                                        <p id="weather-summary" class="weather-hilo">H: – T: –</p>
+                                    </header>
+
+                                    <div class="weather-tiles">
+                                        <article class="weather-tile weather-tile-air" aria-labelledby="weather-air-title">
+                                            <h3 id="weather-air-title" class="weather-tile-title">Luftqualität</h3>
+                                            <p class="weather-air-value"><span id="weather-aqi">–</span> <span id="weather-aqi-label" class="weather-air-label"></span></p>
+                                            <div class="weather-scale weather-scale-aqi" aria-hidden="true"><span id="weather-aqi-dot" class="weather-scale-dot"></span></div>
+                                            <p id="weather-aqi-note" class="weather-tile-note">Europäischer Luftqualitätsindex (EAQI).</p>
+                                        </article>
+
+                                        <article class="weather-tile weather-tile-hourly" aria-labelledby="weather-hourly-title">
+                                            <h3 id="weather-hourly-title" class="weather-tile-title">Nächste Stunden</h3>
+                                            <ol id="weather-hourly" class="weather-hourly"></ol>
+                                        </article>
+
+                                        <article class="weather-tile weather-tile-wind" aria-labelledby="weather-wind-title">
+                                            <h3 id="weather-wind-title" class="weather-tile-title">Wind</h3>
+                                            <div id="weather-compass" class="weather-compass" role="img" aria-label="Wind wird geladen"></div>
+                                            <p id="weather-gusts" class="weather-tile-note"></p>
+                                        </article>
+
+                                        <article class="weather-tile weather-tile-moon" aria-labelledby="weather-moon-title">
+                                            <h3 id="weather-moon-title" class="weather-tile-title">Mond</h3>
+                                            <div id="weather-moon" class="weather-moon" role="img" aria-label="Mondphase"></div>
+                                            <p id="weather-moon-note" class="weather-tile-note"></p>
+                                        </article>
+
+                                        <article class="weather-tile weather-tile-daily" aria-labelledby="weather-daily-title">
+                                            <h3 id="weather-daily-title" class="weather-tile-title">7-Tage-Vorhersage</h3>
+                                            <ol id="weather-daily" class="weather-daily"></ol>
+                                        </article>
+
+                                        <article class="weather-tile weather-tile-sun" aria-labelledby="weather-sun-title">
+                                            <h3 id="weather-sun-title" class="weather-tile-title">Sonnenuntergang</h3>
+                                            <p id="weather-sunset" class="weather-big">–</p>
+                                            <div id="weather-sun-arc" class="weather-sun-arc" aria-hidden="true"></div>
+                                            <p id="weather-sunrise" class="weather-tile-note"></p>
+                                        </article>
+
+                                        <article class="weather-tile weather-tile-uv" aria-labelledby="weather-uv-title">
+                                            <h3 id="weather-uv-title" class="weather-tile-title">UV-Index</h3>
+                                            <p class="weather-big"><span id="weather-uv">–</span></p>
+                                            <p id="weather-uv-label" class="weather-uv-label"></p>
+                                            <div class="weather-scale weather-scale-uv" aria-hidden="true"><span id="weather-uv-dot" class="weather-scale-dot"></span></div>
+                                            <p id="weather-uv-note" class="weather-tile-note"></p>
+                                        </article>
                                     </div>
-                                    <span class="weather-icon" aria-hidden="true">☼</span>
+                                    <p id="weather-status" class="feature-status weather-status mb-0" role="status" aria-live="polite">Wetter wird geladen …</p>
                                 </div>
-                                <div id="weather-chart" class="weather-plot" role="img" aria-label="Wetterdiagramm mit Höchst- und Tiefsttemperatur sowie Niederschlag"></div>
                             </div>
-                            <p id="weather-status" class="feature-status mb-0 mt-3" role="status" aria-live="polite">Wetterdaten werden erst auf Anfrage geladen.</p>
                         </div>
                     </section>
 
@@ -417,7 +483,7 @@
                         <ul class="source-list">
                             <li><span class="source-label">Bitcoin-Kurs</span><span><a href="https://docs.kraken.com/api/" target="_blank" rel="noopener noreferrer">Kraken (öffentliche Marktdaten)</a></span></li>
                             <li><span class="source-label">Katzenbilder</span><span><a href="https://thecatapi.com/" target="_blank" rel="noopener noreferrer">TheCatAPI</a></span></li>
-                            <li><span class="source-label">Wetter</span><span><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></span></li>
+                            <li><span class="source-label">Wetter und Luftqualität</span><span><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> (CC BY 4.0), Mondphase berechnet</span></li>
                             <li><span class="source-label">Ladestationen</span><span><a href="https://data.geo.admin.ch/" target="_blank" rel="noopener noreferrer">BFE via data.geo.admin.ch</a> (Stammdaten und Live-Status)</span></li>
                             <li><span class="source-label">Orts- und PLZ-Suche</span><span><a href="https://api3.geo.admin.ch/services/sdiservices.html#search" target="_blank" rel="noopener noreferrer">swisstopo SearchServer</a></span></li>
                             <li><span class="source-label">Karte und Luftbilder</span><span><a href="https://www.geo.admin.ch/de/wmts-verfuegbare-dienste-und-daten" target="_blank" rel="noopener noreferrer">swisstopo WMTS</a>, ÖV-Haltestellen: BAV</span></li>

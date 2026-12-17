@@ -34,6 +34,10 @@ jobs:
           for file in affOlKnol.webp hintergrund-wald-hunde.jpg oliknolli-titel-hintergrund.png produkt-alkohol-01.png produkt-alkohol-02.png produkt-alkohol-03.png produkt-nikotin-01.png produkt-nikotin-02.png; do
             cp "assets/$file" _site/assets/
           done
+          # Einstiegsseite: gebündelte 3D-Szene (mit "npm run build" aus intro/src/ erzeugt) und Standbild für den Fallback
+          mkdir -p _site/intro _site/assets/intro
+          cp intro/intro.bundle.js intro/intro.css _site/intro/
+          cp assets/intro/poster.jpg _site/assets/intro/
           touch _site/.nojekyll
           echo "Veröffentlichte Dateien:"
           find _site -type f | sort
